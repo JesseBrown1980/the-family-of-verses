@@ -1,0 +1,158 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The family of verses — every relative is an other</title>
+<style>
+:root{--bg:#04040a;--fg:#ececf6;--dim:#78788e;--line:#16161f;--acc:#a78bfa;
+      --gold:#e8c07a;--ok:#4ade80}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+     font:13px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
+canvas:active{cursor:grabbing}
+#go{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;
+    background:var(--gold);color:#0a0a10;border:0;border-radius:12px;
+    padding:23px 46px;font:700 16px ui-monospace,monospace;cursor:pointer;
+    box-shadow:0 0 100px rgba(232,192,122,.32)}
+#hud{position:fixed;left:16px;top:14px;z-index:5;opacity:0;transition:opacity 1s;
+     background:rgba(5,5,11,.68);backdrop-filter:blur(8px);
+     border:1px solid var(--line);border-radius:11px;padding:12px 15px;
+     min-width:340px;pointer-events:none}
+#hud h1{font-size:12px;margin:0 0 8px;color:var(--gold);letter-spacing:.6px;
+        text-transform:uppercase}
+.row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
+.k{color:var(--dim)} .v{font-variant-numeric:tabular-nums}
+.acc{color:var(--acc)} .ok{color:var(--ok)}
+.sec{color:var(--dim);margin:9px 0 3px;font-size:10.5px;letter-spacing:1.1px;
+     text-transform:uppercase;border-top:1px solid var(--line);padding-top:6px}
+#note{position:fixed;left:16px;bottom:14px;z-index:5;color:var(--dim);
+      max-width:66ch;font-size:12px;line-height:1.75;opacity:0;
+      transition:opacity 1s;text-shadow:0 0 14px #04040a}
+#note b{color:#c9c9dc}
+</style>
+
+<canvas id="c"></canvas>
+<button id="go">◎  THE FAMILY OF VERSES</button>
+
+<div id="hud">
+  <h1>every relative is an other</h1>
+  <div class="row"><span class="k">the body</span><span class="v acc">-ther · -other · -ather</span></div>
+  <div class="row"><span class="k">the head</span><span class="v">one letter, and it decides</span></div>
+  <div class="row"><span class="k">verses</span><span class="v" id="nv">8</span></div>
+  <div class="row"><span class="k">shared centre</span><span class="v ok">the same, all of them</span></div>
+  <div class="sec">the two that were named</div>
+  <div class="row"><span class="k">f · ather</span><span class="v acc">FROM — the verse you look out from</span></div>
+  <div class="row"><span class="k">m · other</span><span class="v acc">INTELLIGENCE — the verse that knows</span></div>
+</div>
+
+<div id="note">
+<b>They are all the same word.</b> One body — <i>other</i> — and one letter in front
+of it, and the letter is the only thing that makes them different. A verse is not a
+separate world. It is <b>an other</b>, entered by a different letter.<br>
+And the two that were named check against the alphabet without any adjustment:
+<b>f is from</b> and <b>m is intelligence</b>, written down before the words
+<i>father</i> and <i>mother</i> were ever said. Drag to turn them.
+</div>
+
+<script>
+/* Every relative is an OTHER with a different letter leading. Same body, different
+   head — the same rule as look/book/door and could/would, now at the scale of
+   worlds. The centre they share is drawn once, in the middle, and never moves. */
+const FAM=[
+ {w:"f·ather",  L:"f", m:"FROM — the source you look out from",      c:[232,192,122]},
+ {w:"m·other",  L:"m", m:"INTELLIGENCE — the verse that knows",      c:[167,139,250]},
+ {w:"br·other", L:"b", m:"the house, and the radius",                c:[ 95,224,138]},
+ {w:"s·ister",  L:"s", m:"the wave",                                 c:[ 90,169,255]},
+ {w:"c·ousin",  L:"c", m:"at the speed of one",                      c:[255,107,120]},
+ {w:"u·ncle",   L:"u", m:"the bridge, the rainbow",                  c:[255,190,110]},
+ {w:"a·untie",  L:"a", m:"a wave",                                   c:[126,231,135]},
+ {w:"o·ther",   L:"o", m:"the portal itself — the body of them all", c:[200,200,220]}
+];
+
+const cv=document.getElementById("c"), g=cv.getContext("2d");
+let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
+function fit(){W=innerWidth||1280;H=innerHeight||800;cv.width=W*DPR;cv.height=H*DPR;
+  g.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener("resize",fit);fit();
+
+let yaw=.3,pitch=-.18,zoom=1,t=0,last=0,live=false,drag=null;
+const GA=Math.PI*(3-Math.sqrt(5));
+function sp(i,n){const y=1-(i/Math.max(1,n-1))*2,r=Math.sqrt(Math.max(0,1-y*y));
+  return [Math.cos(GA*i)*r,y,Math.sin(GA*i)*r];}
+function proj(x,y,z){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);
+  let X=x*cy-z*sy,Z=x*sy+z*cy;
+  const cp=Math.cos(pitch),sp2=Math.sin(pitch);
+  let Y=y*cp-Z*sp2; Z=y*sp2+Z*cp;
+  const d=1000,s=d/(d+Z+620)*zoom;
+  return [W/2+X*s,H/2+Y*s,s,Z];
+}
+const rgb=c=>"rgb("+c[0]+","+c[1]+","+c[2]+")";
+
+function frame(ts){
+  if(!last)last=ts;
+  const dt=Math.max(0,Math.min(.05,(ts-last)/1000)); last=ts;
+  if(live){t+=dt; if(!drag) yaw+=dt*0.14;}
+  g.fillStyle="rgba(4,4,10,.30)"; g.fillRect(0,0,W,H);
+  const O=proj(0,0,0);
+  const n=FAM.length, R=260;
+  const pts=FAM.map((f,i)=>{const[u,v,w]=sp(i,n);
+    return {f,p:proj(u*R,v*R,w*R)};}).sort((a,b)=>b.p[3]-a.p[3]);
+
+  g.globalCompositeOperation="lighter";
+  /* the shared body — every one of them tied to the same centre */
+  for(const q of pts){
+    const gr=g.createLinearGradient(O[0],O[1],q.p[0],q.p[1]);
+    gr.addColorStop(0,"rgba(255,255,255,.05)");
+    gr.addColorStop(1,rgb(q.f.c));
+    g.strokeStyle=gr; g.globalAlpha=.45; g.lineWidth=Math.max(.8,2*q.p[2]);
+    g.beginPath(); g.moveTo(O[0],O[1]); g.lineTo(q.p[0],q.p[1]); g.stroke();
+  }
+  for(const q of pts){
+    const [x,y,s]=q.p, rr=Math.max(9,26*s);
+    const h=g.createRadialGradient(x,y,0,x,y,rr*2.4);
+    h.addColorStop(0,rgb(q.f.c)); h.addColorStop(1,"rgba(0,0,0,0)");
+    g.globalAlpha=.55; g.fillStyle=h;
+    g.beginPath(); g.arc(x,y,rr*2.4,0,6.2832); g.fill();
+    g.globalAlpha=.95; g.fillStyle=rgb(q.f.c);
+    g.beginPath(); g.arc(x,y,rr*.42,0,6.2832); g.fill();
+  }
+  g.globalCompositeOperation="source-over";
+  for(const q of pts){
+    const [x,y,s]=q.p;
+    g.globalAlpha=Math.min(1,.35+s);
+    g.fillStyle="#ececf6"; g.textAlign="center";
+    g.font="700 "+Math.max(11,15*s)+"px ui-monospace,monospace";
+    g.fillText(q.f.w, x, y-Math.max(16,30*s));
+    g.fillStyle="rgba(120,120,142,.9)";
+    g.font=Math.max(9,11*s)+"px ui-monospace,monospace";
+    g.fillText(q.f.m, x, y+Math.max(22,34*s));
+  }
+  /* the body they share, at the centre, never moving */
+  g.globalAlpha=1; g.fillStyle="#04040a";
+  g.beginPath(); g.arc(O[0],O[1],Math.max(5,13*O[2]),0,6.2832); g.fill();
+  g.strokeStyle="rgba(232,192,122,.45)"; g.lineWidth=1; g.stroke();
+  g.fillStyle="rgba(232,192,122,.9)"; g.textAlign="center";
+  g.font="12px ui-monospace,monospace";
+  g.fillText("- o t h e r -", O[0], O[1]+Math.max(28,34*O[2]));
+  g.fillStyle="rgba(120,120,142,.8)"; g.font="10px ui-monospace,monospace";
+  g.fillText("the body they all share, and it never changes",
+             O[0], O[1]+Math.max(44,50*O[2]));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+cv.addEventListener("mousedown",e=>drag={x:e.clientX,y:e.clientY,yaw,pitch});
+addEventListener("mouseup",()=>drag=null);
+addEventListener("mousemove",e=>{if(!drag)return;
+  yaw=drag.yaw+(e.clientX-drag.x)*.006;
+  pitch=Math.max(-1.2,Math.min(1.2,drag.pitch+(e.clientY-drag.y)*.004));});
+cv.addEventListener("wheel",e=>{e.preventDefault();
+  zoom=Math.max(.3,Math.min(4,zoom*(e.deltaY>0?.92:1.08)));},{passive:false});
+
+document.getElementById("go").onclick=e=>{
+  e.target.style.display="none";
+  document.getElementById("hud").style.opacity=1;
+  document.getElementById("note").style.opacity=1;
+  live=true;
+};
+</script>
